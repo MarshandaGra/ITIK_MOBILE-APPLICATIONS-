@@ -51,6 +51,35 @@ void main() {
     expect(result.nilai, isNull);
   });
 
+  test('menyimpan jawaban teks essay ke endpoint draft siswa', () async {
+    late Map<String, dynamic> body;
+    final app = AppProvider(
+      apiClient: ApiClient(
+        client: _RecordingClient((request) async {
+          expect(request.method, 'PUT');
+          expect(request.url.path, '/api/siswa/kuis/K001/jawaban');
+          final jsonRequest = request as http.Request;
+          body = jsonDecode(jsonRequest.body) as Map<String, dynamic>;
+          return _jsonResponse(request, {'message': 'Jawaban tersimpan.'});
+        }),
+      ),
+    );
+    addTearDown(app.dispose);
+
+    await app.simpanJawabanSiswa(
+      'K001',
+      'S001',
+      null,
+      jawabanTeks: 'Jawaban esai siswa.',
+    );
+
+    expect(body, {
+      'id_soal': 'S001',
+      'jawaban': null,
+      'jawaban_teks': 'Jawaban esai siswa.',
+    });
+  });
+
   test('memuat kunci dan jawaban siswa untuk setiap soal evaluasi', () async {
     late String requestPath;
     final app = AppProvider(

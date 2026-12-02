@@ -551,6 +551,7 @@ class AppProvider extends ChangeNotifier {
           final answer = letters
               .indexOf('${draft['jawaban_dipilih'] ?? ''}'.toUpperCase());
           if (answer >= 0) question.jawabanDipilih = answer;
+          question.jawabanTeksSiswa = '${draft['jawaban_teks'] ?? ''}';
         }
       }
     }
@@ -570,7 +571,9 @@ class AppProvider extends ChangeNotifier {
   Future<void> simpanJawabanSiswa(
     String kuisId,
     String soalId,
-    int? jawaban,
+    int? jawaban, {
+    String? jawabanTeks,
+  }
   ) async {
     const letters = ['A', 'B', 'C', 'D', 'E'];
     if (jawaban != null && (jawaban < 0 || jawaban >= letters.length)) {
@@ -583,6 +586,7 @@ class AppProvider extends ChangeNotifier {
       body: {
         'id_soal': soalId,
         'jawaban': jawaban == null ? null : letters[jawaban],
+        if (jawabanTeks != null) 'jawaban_teks': jawabanTeks,
       },
     );
   }

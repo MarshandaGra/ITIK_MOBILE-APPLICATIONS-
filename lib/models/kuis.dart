@@ -16,6 +16,7 @@ class Soal {
   String? gambarUrl;
   String jenis;
   String jawabanEsai;
+  String jawabanTeksSiswa;
 
   Soal({
     this.id,
@@ -30,6 +31,7 @@ class Soal {
     this.gambarUrl,
     this.jenis = pilihanGanda,
     this.jawabanEsai = '',
+    this.jawabanTeksSiswa = '',
   });
 }
 

@@ -87,6 +87,44 @@ void main() {
     expect(app.kuisList.single.soal.single.jenis, Soal.esai);
   });
 
+  test('memulihkan draft jawaban essay saat membuka sesi kuis', () async {
+    final app = _appWithClient(
+      _RecordingClient((request) async {
+        final response = request.url.path.endsWith('/mulai')
+            ? {
+                'data': {'batas_waktu': '2026-12-01T10:30:00Z'},
+              }
+            : {
+                'data': {
+                  'soal': [
+                    {
+                      'id_soal': 'S1',
+                      'tipe': 'essay',
+                      'pertanyaan': 'Jelaskan konsepnya.',
+                      'bobot': 100,
+                    },
+                  ],
+                  'draft_jawaban': {
+                    'S1': {'jawaban_teks': 'Draft jawaban tersimpan.'},
+                  },
+                },
+              };
+
+        return http.StreamedResponse(
+          Stream.value(utf8.encode(jsonEncode(response))),
+          200,
+          request: request,
+        );
+      }),
+    );
+    addTearDown(app.dispose);
+
+    final kuis = await app.mulaiKuisSiswa('K1');
+
+    expect(kuis.soal.single.jenis, Soal.esai);
+    expect(kuis.soal.single.jawabanTeksSiswa, 'Draft jawaban tersimpan.');
+  });
+
   test('URL gambar localhost memakai host API mobile', () async {
     final app = _appWithClient(
       _RecordingClient(
