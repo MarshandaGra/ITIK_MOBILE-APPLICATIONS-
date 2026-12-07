@@ -5,6 +5,7 @@ class Materi {
   String bab;
   String judul;
   String kelas;
+  final List<String> kelasIds;
   String deskripsi;
   String isi;
   String? idMapel;
@@ -22,6 +23,7 @@ class Materi {
     required this.bab,
     required this.judul,
     required this.kelas,
+    this.kelasIds = const [],
     required this.deskripsi,
     required this.isi,
     this.idMapel,

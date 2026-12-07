@@ -61,7 +61,10 @@ class _KuisPlayScreenState extends State<KuisPlayScreen>
         : _detikPerSoal;
     selected =
         widget.kuis.soal.isEmpty ? null : widget.kuis.soal.first.jawabanDipilih;
-    if (widget.kuis.soal.isNotEmpty) _mulaiTimer();
+    if (widget.kuis.soal.isNotEmpty) {
+      essayAnswerCtrl.text = widget.kuis.soal.first.jawabanTeksSiswa;
+      _mulaiTimer();
+    }
   }
 
   @override
@@ -140,7 +143,8 @@ class _KuisPlayScreenState extends State<KuisPlayScreen>
       _selesaiServer();
       return;
     }
-    if (selected == null) {
+    final currentQuestion = widget.kuis.soal[index];
+    if (selected == null && currentQuestion.jenis != Soal.esai) {
       showAppToast(context, 'Pilih salah satu jawaban dulu');
       return;
     }
@@ -151,6 +155,7 @@ class _KuisPlayScreenState extends State<KuisPlayScreen>
   Future<void> _catatDanLanjut() async {
     if (_sudahSelesai || _savingAnswer || _submitting) return;
     final currentQuestion = widget.kuis.soal[index];
+    final isEssay = currentQuestion.jenis == Soal.esai;
     if (widget.serverManaged) {
       final questionId = currentQuestion.id;
       if (questionId == null) {
@@ -163,8 +168,12 @@ class _KuisPlayScreenState extends State<KuisPlayScreen>
               widget.kuis.id,
               questionId,
               selected,
+              jawabanTeks: isEssay ? essayAnswerCtrl.text : null,
             );
         currentQuestion.jawabanDipilih = selected;
+        if (isEssay) {
+          currentQuestion.jawabanTeksSiswa = essayAnswerCtrl.text;
+        }
       } catch (error) {
         if (mounted) showAppToast(context, 'Gagal menyimpan jawaban: $error');
         return;
@@ -173,11 +182,18 @@ class _KuisPlayScreenState extends State<KuisPlayScreen>
       }
     }
 
-    answers.add(selected ?? _tidakDijawab);
+    answers.add(isEssay ? _tidakDijawab : (selected ?? _tidakDijawab));
+    while (essayAnswers.length <= index) {
+      essayAnswers.add('');
+    }
+    essayAnswers[index] = isEssay ? essayAnswerCtrl.text : '';
+
     if (index < widget.kuis.soal.length - 1) {
       setState(() {
         index++;
-        selected = widget.kuis.soal[index].jawabanDipilih;
+        final nextQuestion = widget.kuis.soal[index];
+        selected = nextQuestion.jawabanDipilih;
+        essayAnswerCtrl.text = nextQuestion.jawabanTeksSiswa;
         if (!widget.serverManaged) sisa = _detikPerSoal;
       });
       if (!widget.serverManaged) _mulaiTimer();
@@ -201,16 +217,16 @@ class _KuisPlayScreenState extends State<KuisPlayScreen>
     try {
       final app = context.read<AppProvider>();
       final currentQuestion = widget.kuis.soal[index];
-      if (saveCurrentAnswer && selected != null && currentQuestion.id != null) {
-        try {
-          await app.simpanJawabanSiswa(
-            widget.kuis.id,
-            currentQuestion.id!,
-            selected,
-          );
-        } catch (error) {
-          debugPrint('Jawaban terakhir tidak sempat disimpan: $error');
-        }
+      final isEssay = currentQuestion.jenis == Soal.esai;
+      if (saveCurrentAnswer &&
+          (isEssay || selected != null) &&
+          currentQuestion.id != null) {
+        await app.simpanJawabanSiswa(
+          widget.kuis.id,
+          currentQuestion.id!,
+          selected,
+          jawabanTeks: isEssay ? essayAnswerCtrl.text : null,
+        );
       }
 
       final result = await app.kumpulkanKuisSiswa(widget.kuis.id);
@@ -392,50 +408,72 @@ class _KuisPlayScreenState extends State<KuisPlayScreen>
                 ),
               ),
               const SizedBox(height: 12),
-              ...List.generate(s.opsi.length, (i) {
-                final active = selected == i;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: _savingAnswer || _submitting
-                        ? null
-                        : () => setState(() => selected = i),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: active ? AppColors.blueLight : AppColors.card,
-                        border: Border.all(
-                            color: active ? AppColors.blue : AppColors.border,
-                            width: active ? 1.6 : 1),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(children: [
-                        Container(
-                          width: 26,
-                          height: 26,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: active ? AppColors.blue : AppColors.bg,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                              i < letters.length ? letters[i] : '${i + 1}',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 12.5,
-                                  color:
-                                      active ? Colors.white : AppColors.muted)),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                            child: Text(s.opsi[i],
-                                style: const TextStyle(fontSize: 13.5))),
-                      ]),
-                    ),
+              if (s.jenis == Soal.esai)
+                TextField(
+                  controller: essayAnswerCtrl,
+                  enabled: !_savingAnswer && !_submitting,
+                  minLines: 4,
+                  maxLines: 8,
+                  maxLength: 10000,
+                  decoration: const InputDecoration(
+                    labelText: 'Jawaban',
+                    hintText: 'Tuliskan jawabanmu di sini',
+                    alignLabelWithHint: true,
+                    border: OutlineInputBorder(),
                   ),
-                );
-              }),
+                  onChanged: (value) {
+                    while (essayAnswers.length <= index) {
+                      essayAnswers.add('');
+                    }
+                    essayAnswers[index] = value;
+                  },
+                )
+              else
+                ...List.generate(s.opsi.length, (i) {
+                  final active = selected == i;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: _savingAnswer || _submitting
+                          ? null
+                          : () => setState(() => selected = i),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: active ? AppColors.blueLight : AppColors.card,
+                          border: Border.all(
+                              color: active ? AppColors.blue : AppColors.border,
+                              width: active ? 1.6 : 1),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(children: [
+                          Container(
+                            width: 26,
+                            height: 26,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: active ? AppColors.blue : AppColors.bg,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                                i < letters.length ? letters[i] : '${i + 1}',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12.5,
+                                    color: active
+                                        ? Colors.white
+                                        : AppColors.muted)),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                              child: Text(s.opsi[i],
+                                  style: const TextStyle(fontSize: 13.5))),
+                        ]),
+                      ),
+                    ),
+                  );
+                }),
               const SizedBox(height: 6),
               ElevatedButton(
                 onPressed: _savingAnswer || _submitting ? null : _lanjut,

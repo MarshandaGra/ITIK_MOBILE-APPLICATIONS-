@@ -11,11 +11,20 @@ class HasilKuis {
   final String id;
   final String siswaId;
   final String siswa;
+  final String? kelas;
+  final List<String> kelasIds;
   final String kuisId;
   final String kuis;
+  final String? idMapel;
+  final String? namaMapel;
+  final String kategori;
+  final int percobaanKe;
+  final int? totalSoal;
   final String level;
   double nilai;
   bool nilaiMenunggu;
+  bool bolehMenilaiEssay;
+  bool divalidasiGuru;
   double kkm;
   int? durasi; // detik
   int benar; // BARU: jumlah soal yang dijawab benar
@@ -35,11 +44,20 @@ class HasilKuis {
     required this.id,
     required this.siswaId,
     required this.siswa,
+    this.kelas,
+    this.kelasIds = const [],
     required this.kuisId,
     required this.kuis,
+    this.idMapel,
+    this.namaMapel,
+    this.kategori = '',
+    this.percobaanKe = 1,
+    this.totalSoal,
     required this.level,
     required this.nilai,
     this.nilaiMenunggu = false,
+    this.bolehMenilaiEssay = false,
+    this.divalidasiGuru = false,
     required this.kkm,
     required this.durasi,
     required this.benar, // BARU
@@ -72,15 +90,24 @@ class HasilPengumpulanKuis {
 
 class EvaluasiKuis {
   final bool tampilEvaluasi;
+  final bool jawabanTersedia;
   final List<EvaluasiSoal> soal;
+  final int? jumlahBenar;
+  final int? jumlahSalah;
+  final int? jumlahSoal;
 
   const EvaluasiKuis({
     required this.tampilEvaluasi,
     required this.soal,
+    this.jawabanTersedia = true,
+    this.jumlahBenar,
+    this.jumlahSalah,
+    this.jumlahSoal,
   });
 }
 
 class EvaluasiSoal {
+  final String? idSoal;
   final String pertanyaan;
   final List<String> opsi;
   final int? jawabanBenar;
@@ -91,8 +118,10 @@ class EvaluasiSoal {
   final double? nilaiEsai;
   final String? catatanGuru;
   final String? gambarUrl;
+  final bool penilaianEssayTersedia;
 
   const EvaluasiSoal({
+    this.idSoal,
     required this.pertanyaan,
     required this.opsi,
     required this.jawabanBenar,
@@ -103,6 +132,21 @@ class EvaluasiSoal {
     required this.nilaiEsai,
     required this.catatanGuru,
     required this.gambarUrl,
+    this.penilaianEssayTersedia = false,
+  });
+}
+
+class GuruNilaiDetail {
+  final bool bolehMenilaiEssay;
+  final String statusValidasi;
+  final double? nilai;
+  final List<EvaluasiSoal> soal;
+
+  const GuruNilaiDetail({
+    required this.bolehMenilaiEssay,
+    required this.statusValidasi,
+    required this.soal,
+    this.nilai,
   });
 }
 

@@ -8,6 +8,9 @@ import '../../theme/app_theme.dart';
 import '../../widgets/shared_widgets.dart';
 import 'kuis_level_screen.dart';
 
+bool _isEssayType(String type) =>
+    type.toLowerCase() == Soal.esai || type.toLowerCase() == 'essay';
+
 class KuisResultScreen extends StatefulWidget {
   const KuisResultScreen({
     super.key,
@@ -108,42 +111,7 @@ class _KuisResultScreenState extends State<KuisResultScreen> {
               style: const TextStyle(color: AppColors.muted),
             ),
             const SizedBox(height: 16),
-            AppCard(
-              child: Column(
-                children: [
-                  Text(
-                    widget.nilai == null
-                        ? 'Menunggu Penilaian'
-                        : formatSkor(widget.nilai!),
-                    style: TextStyle(
-                      fontSize: widget.nilai == null ? 20 : 36,
-                      fontWeight: FontWeight.w800,
-                      color: lulus ? AppColors.green : AppColors.orange,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  AppPill(
-                    label: lulus
-                        ? 'Lulus'
-                        : widget.resultStatusLabel ??
-                            (widget.nilai == null
-                                ? 'Menunggu Penilaian'
-                                : 'Menunggu Validasi'),
-                    color: lulus ? AppColors.green : AppColors.orange,
-                    background:
-                        lulus ? AppColors.greenLight : AppColors.orangeLight,
-                  ),
-                  const Divider(height: 28),
-                  _metric('KKM', formatSkor(widget.kuis.kkm)),
-                  if (!widget.serverGraded) ...[
-                    const Divider(height: 24),
-                    _metric('Jawaban benar', '${widget.benar}'),
-                    const Divider(height: 24),
-                    _metric('Jawaban salah', '${widget.salah}'),
-                  ],
-                ],
-              ),
-            ),
+            _buildRingkasan(lulus),
             const SizedBox(height: 20),
             _buildEvaluasi(),
             const SizedBox(height: 18),
@@ -162,6 +130,198 @@ class _KuisResultScreenState extends State<KuisResultScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildRingkasan(bool lulus) {
+    final future = _evaluasiFuture;
+    if (future == null) {
+      return _ringkasanCard(lulus, _evaluasiLokal());
+    }
+
+    return FutureBuilder<EvaluasiKuis>(
+      future: future,
+      builder: (context, snapshot) => _ringkasanCard(lulus, snapshot.data),
+    );
+  }
+
+  Widget _ringkasanCard(bool lulus, EvaluasiKuis? evaluasi) {
+    final tampilEvaluasi = evaluasi?.tampilEvaluasi ?? false;
+    final jawabanTersedia = evaluasi?.jawabanTersedia ?? true;
+    final dapatMenampilkanJumlah =
+        _evaluasiFuture == null || (tampilEvaluasi && jawabanTersedia);
+    final memakaiEvaluasiSoal =
+        tampilEvaluasi && evaluasi!.soal.isNotEmpty;
+    final evaluasiPilihanGanda = memakaiEvaluasiSoal
+        ? evaluasi!.soal.where((soal) => !_isEssayType(soal.jenis)).toList()
+        : const <EvaluasiSoal>[];
+    final kuisPilihanGanda = widget.kuis.soal
+        .where((soal) => !_isEssayType(soal.jenis))
+        .toList();
+    final jumlahPilihanGanda = memakaiEvaluasiSoal
+        ? evaluasiPilihanGanda.length
+        : kuisPilihanGanda.length;
+    final memilikiDataSoal =
+        memakaiEvaluasiSoal || widget.kuis.soal.isNotEmpty;
+    final adaEsai = memilikiDataSoal &&
+        (memakaiEvaluasiSoal
+            ? evaluasi!.soal.any((soal) => _isEssayType(soal.jenis))
+            : widget.kuis.soal.any((soal) => _isEssayType(soal.jenis)));
+    final tampilkanStatistikPilihanGanda =
+        !memilikiDataSoal || jumlahPilihanGanda > 0;
+    final jawabanBenarLokal = widget.kuis.soal.indexed
+        .where((entry) => !_isEssayType(entry.$2.jenis))
+        .where((entry) =>
+            entry.$1 < widget.jawabanSiswa.length &&
+            widget.jawabanSiswa[entry.$1] == entry.$2.jawaban)
+        .length;
+    final benarEvaluasiFallback = memakaiEvaluasiSoal
+        ? evaluasiPilihanGanda
+            .where((soal) =>
+                soal.jawabanBenar != null &&
+                soal.jawabanDipilih == soal.jawabanBenar)
+            .length
+        : widget.kuis.soal.isNotEmpty
+            ? jawabanBenarLokal
+            : 0;
+    final benar = tampilEvaluasi
+        ? evaluasi!.jumlahBenar ?? benarEvaluasiFallback
+        : widget.kuis.soal.isNotEmpty
+            ? jawabanBenarLokal
+            : widget.benar;
+    final salah = tampilEvaluasi
+        ? evaluasi!.jumlahSalah ?? jumlahPilihanGanda - benar
+        : widget.kuis.soal.isNotEmpty
+            ? kuisPilihanGanda.length - benar
+            : widget.salah;
+    final totalSoal = evaluasi?.jumlahSoal ??
+        (evaluasi?.soal.isNotEmpty == true
+            ? evaluasi!.soal.length
+            : widget.kuis.jumlahSoal);
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Ringkasan Hasil',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 14),
+          Center(
+            child: Column(
+              children: [
+                const Text(
+                  'Nilai Akhir Kamu',
+                  style: TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  widget.nilai == null
+                      ? 'Menunggu Penilaian'
+                      : formatSkor(widget.nilai!),
+                  style: TextStyle(
+                    fontSize: widget.nilai == null ? 18 : 36,
+                    fontWeight: FontWeight.w800,
+                    color: lulus ? AppColors.green : AppColors.orange,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                AppPill(
+                  label: lulus
+                      ? 'Lulus (KKM ${formatSkor(widget.kuis.kkm)})'
+                      : widget.resultStatusLabel ??
+                          (widget.nilai == null
+                              ? 'Menunggu Penilaian'
+                              : 'Belum lulus (KKM ${formatSkor(widget.kuis.kkm)})'),
+                  color: lulus ? AppColors.green : AppColors.orange,
+                  background:
+                      lulus ? AppColors.greenLight : AppColors.orangeLight,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              if (tampilkanStatistikPilihanGanda) ...[
+                Expanded(
+                  child: _statCard(
+                    key: const ValueKey('result-correct-count'),
+                    label: adaEsai ? 'PG Benar' : 'Jawaban Benar',
+                    value: dapatMenampilkanJumlah ? '$benar' : '—',
+                    color: AppColors.green,
+                    background: AppColors.greenLight,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _statCard(
+                    key: const ValueKey('result-wrong-count'),
+                    label: adaEsai ? 'PG Salah' : 'Jawaban Salah',
+                    value: dapatMenampilkanJumlah ? '$salah' : '—',
+                    color: AppColors.red,
+                    background: AppColors.redLight,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: _statCard(
+                  key: const ValueKey('result-total-count'),
+                  label: 'Total Soal',
+                  value: '$totalSoal',
+                  color: AppColors.blue,
+                  background: AppColors.blueLight,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 28),
+          _metric('KKM', formatSkor(widget.kuis.kkm)),
+          const SizedBox(height: 8),
+          _metric('Nama Kuis', widget.kuis.judul),
+        ],
+      ),
+    );
+  }
+
+  Widget _statCard({
+    Key? key,
+    required String label,
+    required String value,
+    required Color color,
+    required Color background,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          Text(
+            value,
+            key: key,
+            style: TextStyle(
+              color: color,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: color,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -222,6 +382,14 @@ class _KuisResultScreenState extends State<KuisResultScreen> {
         ),
       );
     }
+    if (!evaluasi.jawabanTersedia) {
+      return const AppCard(
+        child: Text(
+          'Jawaban pada percobaan ini tidak tersimpan, jadi evaluasi belum bisa ditampilkan.',
+          style: TextStyle(color: AppColors.muted),
+        ),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -269,7 +437,7 @@ class _EvaluasiSoalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isEssay = soal.jenis == Soal.esai || soal.jenis == 'esai';
+    final isEssay = _isEssayType(soal.jenis);
     final isCorrect = !isEssay &&
         soal.jawabanBenar != null &&
         soal.jawabanDipilih == soal.jawabanBenar;

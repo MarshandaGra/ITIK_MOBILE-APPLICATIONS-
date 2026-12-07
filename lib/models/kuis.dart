@@ -16,6 +16,7 @@ class Soal {
   String? gambarUrl;
   String jenis;
   String jawabanEsai;
+  String jawabanTeksSiswa;
 
   Soal({
     this.id,
@@ -30,6 +31,7 @@ class Soal {
     this.gambarUrl,
     this.jenis = pilihanGanda,
     this.jawabanEsai = '',
+    this.jawabanTeksSiswa = '',
   });
 }
 
@@ -47,6 +49,7 @@ class Kuis {
   String kategori;
   String deskripsi;
   String? idMapel;
+  String? namaMapel;
   String? idTahunAjaran;
   String? idKuisAsal;
   String statusPublikasi;
@@ -78,6 +81,7 @@ class Kuis {
     this.tanggalTerbit,
     this.tanggalSelesai,
     this.idMapel,
+    this.namaMapel,
     this.idTahunAjaran,
     this.idKuisAsal,
     this.statusPublikasi = 'draft',
