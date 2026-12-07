@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
+import '../../models/kelas_guru.dart';
 import '../../models/materi.dart';
 import '../../models/mapel_option.dart';
 import '../../theme/app_theme.dart';
@@ -23,13 +24,16 @@ class _MateriFormScreenState extends State<MateriFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController babCtrl;
   late final TextEditingController judulCtrl;
-  late final TextEditingController kelasCtrl;
   late final TextEditingController deskripsiCtrl;
   late final TextEditingController youtubeCtrl;
   List<MapelOption> _mapelOptions = [];
+  List<KelasGuru> _kelasOptions = [];
   String? _idMapel;
+  List<String> _selectedKelasIds = [];
   String? _mapelError;
+  String? _kelasError;
   bool _loadingMapel = true;
+  bool _loadingKelas = true;
   PlatformFile? _selectedPdf;
   Uint8List? _selectedPdfBytes;
   bool _saving = false;
@@ -43,11 +47,12 @@ class _MateriFormScreenState extends State<MateriFormScreen> {
     final existing = isEdit ? app.materiById(widget.materiId!) : null;
     babCtrl = TextEditingController(text: existing?.bab ?? '');
     judulCtrl = TextEditingController(text: existing?.judul ?? '');
-    kelasCtrl = TextEditingController(text: existing?.kelas ?? 'X TKJ 1');
+    _selectedKelasIds = List<String>.from(existing?.kelasIds ?? const []);
     deskripsiCtrl = TextEditingController(text: existing?.deskripsi ?? '');
     youtubeCtrl = TextEditingController(text: existing?.linkYoutube ?? '');
     _idMapel = existing?.idMapel ?? widget.initialMapelId;
     _loadMapelOptions(_idMapel);
+    _loadKelasOptions();
   }
 
   Future<void> _loadMapelOptions(String? currentId) async {
@@ -76,11 +81,33 @@ class _MateriFormScreenState extends State<MateriFormScreen> {
     }
   }
 
+  Future<void> _loadKelasOptions() async {
+    setState(() {
+      _loadingKelas = true;
+      _kelasError = null;
+    });
+    try {
+      final options = await context.read<AppProvider>().loadGuruKelas();
+      if (!mounted) return;
+      setState(() {
+        _kelasOptions = options;
+        final availableIds = options.map((kelas) => kelas.id).toSet();
+        _selectedKelasIds.removeWhere((id) => !availableIds.contains(id));
+        _loadingKelas = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _kelasError = 'Gagal memuat kelas: $error';
+        _loadingKelas = false;
+      });
+    }
+  }
+
   @override
   void dispose() {
     babCtrl.dispose();
     judulCtrl.dispose();
-    kelasCtrl.dispose();
     deskripsiCtrl.dispose();
     youtubeCtrl.dispose();
     super.dispose();
@@ -115,8 +142,11 @@ class _MateriFormScreenState extends State<MateriFormScreen> {
 
   Future<void> _simpan() async {
     if (_saving) return;
-    if (_loadingMapel || _mapelError != null) {
-      showAppToast(context, 'Mata pelajaran belum berhasil dimuat.');
+    if (_loadingMapel ||
+        _mapelError != null ||
+        _loadingKelas ||
+        _kelasError != null) {
+      showAppToast(context, 'Mata pelajaran atau kelas belum berhasil dimuat.');
       return;
     }
     if (!_formKey.currentState!.validate()) {
@@ -135,7 +165,11 @@ class _MateriFormScreenState extends State<MateriFormScreen> {
         id: existing?.id ?? '',
         bab: babCtrl.text.trim(),
         judul: judulCtrl.text.trim(),
-        kelas: kelasCtrl.text.trim(),
+        kelas: _kelasOptions
+            .where((kelas) => _selectedKelasIds.contains(kelas.id))
+            .map((kelas) => kelas.namaTampilan)
+            .join(', '),
+        kelasIds: List<String>.from(_selectedKelasIds),
         deskripsi: deskripsiCtrl.text.trim(),
         isi: existing?.isi ?? '',
         idMapel: _idMapel,
@@ -247,6 +281,7 @@ class _MateriFormScreenState extends State<MateriFormScreen> {
                         )
                       else
                         DropdownButtonFormField<String>(
+                          isExpanded: true,
                           initialValue:
                               _mapelOptions.any((mapel) => mapel.id == _idMapel)
                                   ? _idMapel
@@ -254,7 +289,11 @@ class _MateriFormScreenState extends State<MateriFormScreen> {
                           items: _mapelOptions
                               .map((mapel) => DropdownMenuItem(
                                     value: mapel.id,
-                                    child: Text(mapel.nama),
+                                    child: Text(
+                                      mapel.nama,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ))
                               .toList(),
                           onChanged: _mapelOptions.isEmpty
@@ -284,20 +323,81 @@ class _MateriFormScreenState extends State<MateriFormScreen> {
                         },
                       ),
                       const SizedBox(height: 14),
-                      _label('Kelas'),
-                      TextFormField(
-                        controller: kelasCtrl,
-                        maxLength: 50,
-                        decoration: const InputDecoration(
-                          hintText: 'Contoh: X RPL 1',
+                      _label('Kelas *'),
+                      if (_loadingKelas)
+                        const LinearProgressIndicator()
+                      else if (_kelasError != null)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _kelasError!,
+                              style: const TextStyle(
+                                  fontSize: 12, color: AppColors.red),
+                            ),
+                            TextButton(
+                              onPressed: _loadKelasOptions,
+                              child: const Text('Coba lagi'),
+                            ),
+                          ],
+                        )
+                      else
+                        DropdownButtonFormField<String>(
+                          key: ValueKey(_selectedKelasIds.length),
+                          isExpanded: true,
+                          items: _kelasOptions
+                              .where((kelas) =>
+                                  !_selectedKelasIds.contains(kelas.id))
+                              .map((kelas) => DropdownMenuItem(
+                                    value: kelas.id,
+                                    child: Text(
+                                      kelas.namaTampilan,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ))
+                              .toList(),
+                          onChanged: _kelasOptions
+                                  .every((kelas) =>
+                                      _selectedKelasIds.contains(kelas.id))
+                              ? null
+                              : (value) {
+                                  if (value == null) return;
+                                  setState(() {
+                                    if (!_selectedKelasIds.contains(value)) {
+                                      _selectedKelasIds.add(value);
+                                    }
+                                  });
+                                },
+                          decoration: InputDecoration(
+                            hintText: _kelasOptions.isEmpty
+                                ? 'Kelas belum tersedia'
+                                : _selectedKelasIds.length ==
+                                        _kelasOptions.length
+                                    ? 'Semua kelas sudah dipilih'
+                                    : 'Pilih kelas',
+                          ),
+                          validator: (_) => _selectedKelasIds.isEmpty
+                              ? 'Kelas wajib dipilih.'
+                              : null,
                         ),
-                        validator: (value) {
-                          if ((value ?? '').trim().length > 50) {
-                            return 'Kelas maksimal 50 karakter.';
-                          }
-                          return null;
-                        },
-                      ),
+                      if (_selectedKelasIds.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: _kelasOptions
+                              .where((kelas) =>
+                                  _selectedKelasIds.contains(kelas.id))
+                              .map((kelas) => InputChip(
+                                    label: Text(kelas.namaTampilan),
+                                    onDeleted: () => setState(() {
+                                      _selectedKelasIds.remove(kelas.id);
+                                    }),
+                                  ))
+                              .toList(),
+                        ),
+                      ],
                       const SizedBox(height: 14),
                       _label('Deskripsi'),
                       TextFormField(

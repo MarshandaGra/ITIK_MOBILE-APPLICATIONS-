@@ -50,7 +50,7 @@ class _GuruShellState extends State<GuruShell> {
           NavigationDestination(
               icon: Icon(Icons.trending_up_outlined),
               selectedIcon: Icon(Icons.trending_up),
-              label: 'Remedial'),
+              label: 'Nilai'),
           NavigationDestination(
               icon: Icon(Icons.person_outline),
               selectedIcon: Icon(Icons.person),

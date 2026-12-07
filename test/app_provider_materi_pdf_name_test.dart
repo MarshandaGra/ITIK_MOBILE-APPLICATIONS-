@@ -18,6 +18,7 @@ void main() {
     final api = ApiClient(
       client: MockClient((request) async {
         expect(request.body, contains('filename="$originalName"'));
+        expect(request.body, contains('name="id_kelas[0]"'));
         return http.Response(
           jsonEncode({
             'data': {
@@ -27,6 +28,8 @@ void main() {
               'nama_file_pdf': originalName,
               'pdf_name': 'Algoritma.pdf',
               'pdf_url': 'https://example.test/storage/materi/hashed-name.pdf',
+              'id_kelas': ['KLS001'],
+              'kelas': ['X TKJ 1'],
             },
           }),
           201,
@@ -42,6 +45,7 @@ void main() {
         bab: '',
         judul: 'Algoritma',
         kelas: 'X TKJ 1',
+        kelasIds: const ['KLS001'],
         deskripsi: '',
         isi: '',
         pdfName: '',
@@ -54,5 +58,7 @@ void main() {
     );
 
     expect(app.materiList.single.pdfName, originalName);
+    expect(app.materiList.single.kelasIds, ['KLS001']);
+    expect(app.materiList.single.kelas, 'X TKJ 1');
   });
 }

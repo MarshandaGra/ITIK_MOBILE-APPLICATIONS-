@@ -316,7 +316,18 @@ class AppProvider extends ChangeNotifier {
       id: '${j['id_materi']}',
       bab: '${j['bab'] ?? ''}',
       judul: judul,
-      kelas: _namaKelasApi(j) ?? '',
+      kelas: j['kelas'] is List
+          ? (j['kelas'] as List)
+              .map((value) => value.toString().trim())
+              .where((value) => value.isNotEmpty)
+              .join(', ')
+          : _namaKelasApi(j) ?? '',
+      kelasIds: j['id_kelas'] is List
+          ? (j['id_kelas'] as List)
+              .map((value) => value.toString())
+              .where((value) => value.isNotEmpty)
+              .toList()
+          : const [],
       deskripsi: '${j['deskripsi'] ?? ''}',
       isi: '${j['isi_materi'] ?? j['file_url'] ?? ''}',
       idMapel: j['id_mapel']?.toString(),
@@ -635,44 +646,52 @@ class AppProvider extends ChangeNotifier {
     if (rows is! List) {
       throw const FormatException('Daftar soal evaluasi tidak valid.');
     }
-    const letters = ['A', 'B', 'C', 'D', 'E'];
-    int? answerIndex(dynamic value) {
-      final index = letters.indexOf('${value ?? ''}'.toUpperCase());
-      return index < 0 ? null : index;
-    }
-
     return EvaluasiKuis(
       tampilEvaluasi: true,
       jawabanTersedia: data['jawaban_tersedia'] != false,
       jumlahBenar: _numberFromApi(data['jumlah_benar'])?.toInt(),
       jumlahSalah: _numberFromApi(data['jumlah_salah'])?.toInt(),
       jumlahSoal: _numberFromApi(data['jumlah_soal'])?.toInt(),
-      soal: rows.whereType<Map>().map((row) {
-        final json = Map<String, dynamic>.from(row);
-        final options = [
-          json['opsi_a'],
-          json['opsi_b'],
-          json['opsi_c'],
-          json['opsi_d'],
-          json['opsi_e'],
-        ].map((value) => value?.toString() ?? '').toList();
-        while (options.isNotEmpty && options.last.isEmpty) {
-          options.removeLast();
-        }
+      soal: rows
+          .whereType<Map>()
+          .map((row) =>
+              _evaluasiSoalFromApi(Map<String, dynamic>.from(row)))
+          .toList(),
+    );
+  }
 
-        return EvaluasiSoal(
-          pertanyaan: '${json['pertanyaan'] ?? ''}',
-          opsi: options,
-          jawabanBenar: answerIndex(json['jawaban_benar']),
-          jawabanDipilih: answerIndex(json['jawaban_dipilih']),
-          jenis: '${json['tipe_soal'] ?? 'pilihan_ganda'}',
-          jawabanTeks: '${json['jawaban_teks'] ?? ''}',
-          bobot: _numberFromApi(json['bobot'])?.toDouble() ?? 0,
-          nilaiEsai: _numberFromApi(json['nilai_essay'])?.toDouble(),
-          catatanGuru: json['catatan_guru']?.toString(),
-          gambarUrl: _questionImageUrlFromApi(json['gambar_url']),
-        );
-      }).toList(),
+  EvaluasiSoal _evaluasiSoalFromApi(Map<String, dynamic> json) {
+    const letters = ['A', 'B', 'C', 'D', 'E'];
+    int? answerIndex(dynamic value) {
+      final index = letters.indexOf('${value ?? ''}'.toUpperCase());
+      return index < 0 ? null : index;
+    }
+
+    final type = '${json['tipe_soal'] ?? json['tipe'] ?? ''}'.toLowerCase();
+    final options = [
+      json['opsi_a'],
+      json['opsi_b'],
+      json['opsi_c'],
+      json['opsi_d'],
+      json['opsi_e'],
+    ].map((value) => value?.toString() ?? '').toList();
+    while (options.isNotEmpty && options.last.isEmpty) {
+      options.removeLast();
+    }
+
+    return EvaluasiSoal(
+      idSoal: json['id_soal']?.toString(),
+      pertanyaan: '${json['pertanyaan'] ?? ''}',
+      opsi: options,
+      jawabanBenar: answerIndex(json['jawaban_benar'] ?? json['jawaban']),
+      jawabanDipilih: answerIndex(json['jawaban_dipilih']),
+      jenis: type == 'essay' || type == 'esai' ? Soal.esai : Soal.pilihanGanda,
+      jawabanTeks: '${json['jawaban_teks'] ?? ''}',
+      bobot: _numberFromApi(json['bobot'])?.toDouble() ?? 0,
+      nilaiEsai: _numberFromApi(json['nilai_essay'])?.toDouble(),
+      catatanGuru: json['catatan_guru']?.toString(),
+      gambarUrl: _questionImageUrlFromApi(json['gambar_url']),
+      penilaianEssayTersedia: json['penilaian_essay_tersedia'] == true,
     );
   }
 
@@ -733,6 +752,17 @@ class AppProvider extends ChangeNotifier {
     return rows;
   }
 
+  Future<List<KelasGuru>> loadGuruKelas() async {
+    final response = await api.request('/guru/kelas');
+    final classes =
+        _listFromResponse(response).map(KelasGuru.fromJson).toList();
+    kelasGuruList
+      ..clear()
+      ..addAll(classes);
+    notifyListeners();
+    return classes;
+  }
+
   Future<void> loadNilaiGuru() async {
     final user = currentUser;
     if (user == null || user.role != UserRole.guru || nilaiLoading) return;
@@ -742,12 +772,7 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
     final loadErrors = <String>[];
     try {
-      final kelasResponse = await api.request('/guru/kelas');
-      final classes =
-          _listFromResponse(kelasResponse).map(KelasGuru.fromJson).toList();
-      kelasGuruList
-        ..clear()
-        ..addAll(classes);
+      await loadGuruKelas();
     } catch (error) {
       loadErrors.add(error.toString());
       debugPrint('Gagal memuat kelas guru: $error');
@@ -865,6 +890,8 @@ class AppProvider extends ChangeNotifier {
       level: kuis?.level ?? 'Sedang',
       nilai: _numberFromApi(json['nilai'])?.toDouble() ?? 0,
       nilaiMenunggu: json['nilai'] == null,
+      bolehMenilaiEssay: json['boleh_menilai_essay'] == true,
+      divalidasiGuru: json['id_validator'] != null,
       kkm: kkm,
       durasi: _numberFromApi(json['durasi_detik'])?.toInt(),
       benar: 0,
@@ -899,7 +926,67 @@ class AppProvider extends ChangeNotifier {
     }
 
     hasilList[index].status = StatusValidasi.divalidasi;
+    hasilList[index].divalidasiGuru = true;
     notifyListeners();
+  }
+
+  Future<GuruNilaiDetail> loadGuruNilaiDetail(String hasilId) async {
+    final response = await api.request(
+      '/guru/nilai/${Uri.encodeComponent(hasilId)}',
+    );
+    final data = response['data'];
+    final rows = response['evaluasi_soal'];
+    if (data is! Map<String, dynamic> || rows is! List) {
+      throw const FormatException('Respons detail nilai guru tidak valid.');
+    }
+
+    return GuruNilaiDetail(
+      bolehMenilaiEssay: response['boleh_menilai_essay'] == true,
+      statusValidasi: '${data['status_validasi'] ?? ''}',
+      nilai: _numberFromApi(data['nilai'])?.toDouble(),
+      soal: rows
+          .whereType<Map>()
+          .map((row) => _evaluasiSoalFromApi(Map<String, dynamic>.from(row)))
+          .toList(),
+    );
+  }
+
+  Future<void> nilaiEssayGuru({
+    required String hasilId,
+    required String soalId,
+    required double nilai,
+    String? catatanGuru,
+  }) async {
+    final response = await api.request(
+      '/guru/nilai/${Uri.encodeComponent(hasilId)}/essay/${Uri.encodeComponent(soalId)}',
+      method: 'POST',
+      body: {
+        'nilai': nilai,
+        'catatan_guru': catatanGuru,
+      },
+    );
+    final data = response['data'];
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Respons penilaian esai guru tidak valid.');
+    }
+
+    final index = hasilList.indexWhere((hasil) => hasil.id == hasilId);
+    if (index >= 0) {
+      final hasil = hasilList[index];
+      final nilaiTerbaru = _numberFromApi(data['nilai'])?.toDouble();
+      if (nilaiTerbaru != null) hasil.nilai = nilaiTerbaru;
+      hasil.nilaiMenunggu = data['nilai'] == null;
+      final validation = '${data['status_validasi'] ?? ''}'.toLowerCase();
+      hasil.status =
+          validation.contains('divalidasi') && !validation.contains('belum')
+              ? StatusValidasi.divalidasi
+              : StatusValidasi.menungguValidasi;
+      if (hasil.status == StatusValidasi.divalidasi) {
+        hasil.bolehMenilaiEssay = false;
+        hasil.divalidasiGuru = data['id_validator'] != null;
+      }
+      notifyListeners();
+    }
   }
 
   Future<void> loadKuisDetail(String id) async {
@@ -1291,7 +1378,8 @@ class AppProvider extends ChangeNotifier {
     return {
       'judul': materi.judul,
       'bab': materi.bab,
-      'kelas': materi.kelas,
+      for (var index = 0; index < materi.kelasIds.length; index++)
+        'id_kelas[$index]': materi.kelasIds[index],
       'deskripsi': materi.deskripsi,
       if (materi.idMapel?.isNotEmpty ?? false) 'id_mapel': materi.idMapel!,
       'link_youtube': materi.linkYoutube ?? '',
@@ -1509,6 +1597,7 @@ class AppProvider extends ChangeNotifier {
         : null;
 
     return {
+      'tipe': soal.jenis == Soal.esai ? 'essay' : 'pilihan_ganda',
       'pertanyaan': soal.pertanyaan.trim(),
       'opsi_a': optionAt(0),
       'opsi_b': optionAt(1),

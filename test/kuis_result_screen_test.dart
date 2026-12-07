@@ -151,6 +151,76 @@ void main() {
             .data,
         '2');
   });
+
+  testWidgets('esai API tidak ditandai salah atau dihitung sebagai PG',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppProvider(
+      apiClient: ApiClient(
+        client: _RecordingClient((request) async => http.StreamedResponse(
+              Stream.value(utf8.encode(jsonEncode({
+                'data': {
+                  'tampil_evaluasi': true,
+                  'jumlah_benar': 0,
+                  'jumlah_salah': 0,
+                  'jumlah_soal': 1,
+                  'soal': [
+                    {
+                      'pertanyaan': 'Jelaskan fungsi RAM.',
+                      'tipe_soal': 'essay',
+                      'jawaban_teks': 'Menyimpan data sementara.',
+                      'bobot': 100,
+                    },
+                  ],
+                },
+              }))),
+              200,
+              request: request,
+            )),
+      ),
+    );
+    addTearDown(app.dispose);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: app,
+        child: MaterialApp(
+          home: KuisResultScreen(
+            kuis: Kuis(
+              id: 'K003',
+              judul: 'Kuis Esai',
+              materiId: '',
+              level: 'sedang',
+              oleh: 'Guru',
+              tanggal: '',
+              waktu: 10,
+              kkm: 75,
+              soal: const [],
+              soalCount: 1,
+            ),
+            nilai: null,
+            benar: 0,
+            salah: 1,
+            jawabanSiswa: const [],
+            attemptId: '52',
+            serverGraded: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Jelaskan fungsi RAM.'), findsOneWidget);
+    expect(find.text('Menyimpan data sementara.'), findsOneWidget);
+    expect(find.text('Menunggu Penilaian'), findsWidgets);
+    expect(find.text('Jawaban Salah'), findsNothing);
+    expect(find.text('PG Salah'), findsNothing);
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('result-total-count')))
+            .data,
+        '1');
+  });
 }
 
 class _RecordingClient extends http.BaseClient {

@@ -15,6 +15,10 @@ void main() {
   testWidgets('materi terkait wajib dipilih sebelum membuat kuis',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     var createQuizRequested = false;
     final app = AppProvider(
       apiClient: ApiClient(
@@ -79,6 +83,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(tester.takeException(), isNull);
     expect(find.text('Materi Terkait *'), findsOneWidget);
     await tester.enterText(
       find.byType(TextFormField).first,

@@ -8,6 +8,9 @@ import '../../theme/app_theme.dart';
 import '../../widgets/shared_widgets.dart';
 import 'kuis_level_screen.dart';
 
+bool _isEssayType(String type) =>
+    type.toLowerCase() == Soal.esai || type.toLowerCase() == 'essay';
+
 class KuisResultScreen extends StatefulWidget {
   const KuisResultScreen({
     super.key,
@@ -148,20 +151,50 @@ class _KuisResultScreenState extends State<KuisResultScreen> {
     final jawabanTersedia = evaluasi?.jawabanTersedia ?? true;
     final dapatMenampilkanJumlah =
         _evaluasiFuture == null || (tampilEvaluasi && jawabanTersedia);
-    final pilihanGanda = evaluasi?.soal
-        .where((soal) => soal.jenis != Soal.esai && soal.jenis != 'esai')
+    final memakaiEvaluasiSoal =
+        tampilEvaluasi && evaluasi!.soal.isNotEmpty;
+    final evaluasiPilihanGanda = memakaiEvaluasiSoal
+        ? evaluasi!.soal.where((soal) => !_isEssayType(soal.jenis)).toList()
+        : const <EvaluasiSoal>[];
+    final kuisPilihanGanda = widget.kuis.soal
+        .where((soal) => !_isEssayType(soal.jenis))
         .toList();
+    final jumlahPilihanGanda = memakaiEvaluasiSoal
+        ? evaluasiPilihanGanda.length
+        : kuisPilihanGanda.length;
+    final memilikiDataSoal =
+        memakaiEvaluasiSoal || widget.kuis.soal.isNotEmpty;
+    final adaEsai = memilikiDataSoal &&
+        (memakaiEvaluasiSoal
+            ? evaluasi!.soal.any((soal) => _isEssayType(soal.jenis))
+            : widget.kuis.soal.any((soal) => _isEssayType(soal.jenis)));
+    final tampilkanStatistikPilihanGanda =
+        !memilikiDataSoal || jumlahPilihanGanda > 0;
+    final jawabanBenarLokal = widget.kuis.soal.indexed
+        .where((entry) => !_isEssayType(entry.$2.jenis))
+        .where((entry) =>
+            entry.$1 < widget.jawabanSiswa.length &&
+            widget.jawabanSiswa[entry.$1] == entry.$2.jawaban)
+        .length;
+    final benarEvaluasiFallback = memakaiEvaluasiSoal
+        ? evaluasiPilihanGanda
+            .where((soal) =>
+                soal.jawabanBenar != null &&
+                soal.jawabanDipilih == soal.jawabanBenar)
+            .length
+        : widget.kuis.soal.isNotEmpty
+            ? jawabanBenarLokal
+            : 0;
     final benar = tampilEvaluasi
-        ? evaluasi!.jumlahBenar ??
-            pilihanGanda!
-                .where((soal) =>
-                    soal.jawabanBenar != null &&
-                    soal.jawabanDipilih == soal.jawabanBenar)
-                .length
-        : widget.benar;
+        ? evaluasi!.jumlahBenar ?? benarEvaluasiFallback
+        : widget.kuis.soal.isNotEmpty
+            ? jawabanBenarLokal
+            : widget.benar;
     final salah = tampilEvaluasi
-        ? evaluasi!.jumlahSalah ?? pilihanGanda!.length - benar
-        : widget.salah;
+        ? evaluasi!.jumlahSalah ?? jumlahPilihanGanda - benar
+        : widget.kuis.soal.isNotEmpty
+            ? kuisPilihanGanda.length - benar
+            : widget.salah;
     final totalSoal = evaluasi?.jumlahSoal ??
         (evaluasi?.soal.isNotEmpty == true
             ? evaluasi!.soal.length
@@ -212,26 +245,28 @@ class _KuisResultScreenState extends State<KuisResultScreen> {
           const SizedBox(height: 18),
           Row(
             children: [
-              Expanded(
-                child: _statCard(
-                  key: const ValueKey('result-correct-count'),
-                  label: 'Jawaban Benar',
-                  value: dapatMenampilkanJumlah ? '$benar' : '—',
-                  color: AppColors.green,
-                  background: AppColors.greenLight,
+              if (tampilkanStatistikPilihanGanda) ...[
+                Expanded(
+                  child: _statCard(
+                    key: const ValueKey('result-correct-count'),
+                    label: adaEsai ? 'PG Benar' : 'Jawaban Benar',
+                    value: dapatMenampilkanJumlah ? '$benar' : '—',
+                    color: AppColors.green,
+                    background: AppColors.greenLight,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _statCard(
-                  key: const ValueKey('result-wrong-count'),
-                  label: 'Jawaban Salah',
-                  value: dapatMenampilkanJumlah ? '$salah' : '—',
-                  color: AppColors.red,
-                  background: AppColors.redLight,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _statCard(
+                    key: const ValueKey('result-wrong-count'),
+                    label: adaEsai ? 'PG Salah' : 'Jawaban Salah',
+                    value: dapatMenampilkanJumlah ? '$salah' : '—',
+                    color: AppColors.red,
+                    background: AppColors.redLight,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: _statCard(
                   key: const ValueKey('result-total-count'),
@@ -402,7 +437,7 @@ class _EvaluasiSoalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isEssay = soal.jenis == Soal.esai || soal.jenis == 'esai';
+    final isEssay = _isEssayType(soal.jenis);
     final isCorrect = !isEssay &&
         soal.jawabanBenar != null &&
         soal.jawabanDipilih == soal.jawabanBenar;

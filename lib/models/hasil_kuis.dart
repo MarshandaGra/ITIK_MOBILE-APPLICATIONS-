@@ -23,6 +23,8 @@ class HasilKuis {
   final String level;
   double nilai;
   bool nilaiMenunggu;
+  bool bolehMenilaiEssay;
+  bool divalidasiGuru;
   double kkm;
   int? durasi; // detik
   int benar; // BARU: jumlah soal yang dijawab benar
@@ -54,6 +56,8 @@ class HasilKuis {
     required this.level,
     required this.nilai,
     this.nilaiMenunggu = false,
+    this.bolehMenilaiEssay = false,
+    this.divalidasiGuru = false,
     required this.kkm,
     required this.durasi,
     required this.benar, // BARU
@@ -103,6 +107,7 @@ class EvaluasiKuis {
 }
 
 class EvaluasiSoal {
+  final String? idSoal;
   final String pertanyaan;
   final List<String> opsi;
   final int? jawabanBenar;
@@ -113,8 +118,10 @@ class EvaluasiSoal {
   final double? nilaiEsai;
   final String? catatanGuru;
   final String? gambarUrl;
+  final bool penilaianEssayTersedia;
 
   const EvaluasiSoal({
+    this.idSoal,
     required this.pertanyaan,
     required this.opsi,
     required this.jawabanBenar,
@@ -125,6 +132,21 @@ class EvaluasiSoal {
     required this.nilaiEsai,
     required this.catatanGuru,
     required this.gambarUrl,
+    this.penilaianEssayTersedia = false,
+  });
+}
+
+class GuruNilaiDetail {
+  final bool bolehMenilaiEssay;
+  final String statusValidasi;
+  final double? nilai;
+  final List<EvaluasiSoal> soal;
+
+  const GuruNilaiDetail({
+    required this.bolehMenilaiEssay,
+    required this.statusValidasi,
+    required this.soal,
+    this.nilai,
   });
 }
 

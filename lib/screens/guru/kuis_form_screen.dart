@@ -372,6 +372,7 @@ class _KuisFormScreenState extends State<KuisFormScreen> {
                       )
                     else
                       DropdownButtonFormField<String>(
+                        isExpanded: true,
                         initialValue:
                             _mapelOptions.any((item) => item.id == _idMapel)
                                 ? _idMapel
@@ -379,7 +380,11 @@ class _KuisFormScreenState extends State<KuisFormScreen> {
                         items: _mapelOptions
                             .map((item) => DropdownMenuItem(
                                   value: item.id,
-                                  child: Text(item.nama),
+                                  child: Text(
+                                    item.nama,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ))
                             .toList(),
                         onChanged: _mapelOptions.isEmpty
@@ -434,6 +439,7 @@ class _KuisFormScreenState extends State<KuisFormScreen> {
                     const SizedBox(height: 14),
                     _label('Tingkat Kesulitan *'),
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       initialValue: _tingkatKesulitan,
                       items: _difficultyLevels
                           .map((level) => DropdownMenuItem(
@@ -454,6 +460,7 @@ class _KuisFormScreenState extends State<KuisFormScreen> {
                     const SizedBox(height: 14),
                     _label('Materi Terkait *'),
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       initialValue:
                           materiOptions.any((item) => item.id == _materiId)
                               ? _materiId
@@ -462,6 +469,7 @@ class _KuisFormScreenState extends State<KuisFormScreen> {
                           .map((item) => DropdownMenuItem(
                               value: item.id,
                               child: Text('${item.bab} — ${item.judul}',
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis)))
                           .toList(),
                       onChanged: (value) => setState(() => _materiId = value),
@@ -477,6 +485,7 @@ class _KuisFormScreenState extends State<KuisFormScreen> {
                     const SizedBox(height: 14),
                     _label('Kategori *'),
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       initialValue: _kategori,
                       items: _categories.entries
                           .map((category) => DropdownMenuItem(
@@ -492,13 +501,19 @@ class _KuisFormScreenState extends State<KuisFormScreen> {
                       const SizedBox(height: 14),
                       _label('Kuis Asal *'),
                       DropdownButtonFormField<String>(
+                        isExpanded: true,
                         initialValue:
                             originQuizzes.any((item) => item.id == _idKuisAsal)
                                 ? _idKuisAsal
                                 : null,
                         items: originQuizzes
                             .map((item) => DropdownMenuItem(
-                                value: item.id, child: Text(item.judul)))
+                                value: item.id,
+                                child: Text(
+                                  item.judul,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                )))
                             .toList(),
                         onChanged: (value) =>
                             setState(() => _idKuisAsal = value),

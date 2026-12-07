@@ -19,7 +19,7 @@ class SoalFormScreen extends StatefulWidget {
 
 class _SoalFormScreenState extends State<SoalFormScreen> {
   static const _letters = ['A', 'B', 'C', 'D', 'E'];
-  static const _maxImageBytes = 5 * 1024 * 1024;
+  static const _maxImageBytes = 2 * 1024 * 1024;
 
   final _formKey = GlobalKey<FormState>();
   final _imagePicker = ImagePicker();
@@ -77,7 +77,7 @@ class _SoalFormScreenState extends State<SoalFormScreen> {
       final bytes = await picked.readAsBytes();
       if (bytes.length > _maxImageBytes) {
         if (mounted) {
-          showAppToast(context, 'Ukuran gambar maksimal 5 MB.');
+          showAppToast(context, 'Ukuran gambar maksimal 2 MB.');
         }
         return;
       }

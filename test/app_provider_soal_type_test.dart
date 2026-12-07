@@ -44,8 +44,8 @@ void main() {
     expect(fields['opsi_a'], 'A');
     expect(fields['opsi_d'], 'D');
     expect(fields['jawaban'], 'A');
+    expect(fields['tipe'], 'pilihan_ganda');
     expect(fields.containsKey('bobot'), isFalse);
-    expect(fields.containsKey('tipe'), isFalse);
     expect(fields.containsKey('tipe_soal'), isFalse);
     expect(files, hasLength(1));
     expect(files.single.field, 'gambar');
@@ -79,7 +79,7 @@ void main() {
       ),
     );
 
-    expect(body.containsKey('tipe'), isFalse);
+    expect(body['tipe'], 'essay');
     expect(body.containsKey('tipe_soal'), isFalse);
     expect(body.containsKey('bobot'), isFalse);
     expect(body['opsi_a'], isNull);

@@ -6,6 +6,7 @@ import '../../models/kelas_guru.dart';
 import '../../models/kuis.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/shared_widgets.dart';
+import 'guru_nilai_detail_screen.dart';
 
 enum _KelulusanFilter { semua, lulus, tidakLulus }
 
@@ -846,6 +847,21 @@ class _ValidasiCard extends StatefulWidget {
 
 class _ValidasiCardState extends State<_ValidasiCard> {
   bool _assigning = false;
+  bool _openingDetail = false;
+
+  Future<void> _bukaDetail(BuildContext context) async {
+    setState(() => _openingDetail = true);
+    try {
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => GuruNilaiDetailScreen(hasil: widget.hasil),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _openingDetail = false);
+    }
+  }
 
   Future<void> _tugaskanRemedial(BuildContext context) async {
     final hasil = widget.hasil;
@@ -928,7 +944,8 @@ class _ValidasiCardState extends State<_ValidasiCard> {
   @override
   Widget build(BuildContext context) {
     final h = widget.hasil;
-    final dibawahKkm = h.dibawahKkm;
+    final menungguPenilaian = h.nilaiMenunggu;
+    final dibawahKkm = !menungguPenilaian && h.dibawahKkm;
     final kuisRef = widget.app.kuisById(h.kuisId);
     final alokasi = kuisRef?.waktu ?? 10;
     final rasio = (h.durasi ?? 0) / (alokasi * 60);
@@ -967,11 +984,15 @@ class _ValidasiCardState extends State<_ValidasiCard> {
                                 fontSize: 11, color: AppColors.muted)),
                       ]),
                 ),
-                Text(formatSkor(h.nilai),
+                Text(menungguPenilaian ? '—' : formatSkor(h.nilai),
                     style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        color: dibawahKkm ? AppColors.red : AppColors.blue)),
+                        color: menungguPenilaian
+                            ? AppColors.orange
+                            : dibawahKkm
+                                ? AppColors.red
+                                : AppColors.blue)),
               ],
             ),
             const SizedBox(height: 10),
@@ -982,7 +1003,13 @@ class _ValidasiCardState extends State<_ValidasiCard> {
                 color: AppColors.blue,
                 background: AppColors.blueLight,
               ),
-              dibawahKkm
+              menungguPenilaian
+                  ? const AppPill(
+                      label: 'Menunggu Esai',
+                      color: AppColors.orange,
+                      background: AppColors.orangeLight,
+                    )
+                  : dibawahKkm
                   ? AppPill(
                       label: '↓ KKM ${formatSkor(h.kkm)}',
                       color: AppColors.red,
@@ -1002,14 +1029,51 @@ class _ValidasiCardState extends State<_ValidasiCard> {
                     background: kecepatanColor.withOpacity(.12)),
               ],
               AppPill(
-                label: dibawahKkm ? 'Di bawah KKM' : 'Tervalidasi Otomatis',
-                color: dibawahKkm ? AppColors.red : AppColors.green,
-                background:
-                    dibawahKkm ? AppColors.redLight : AppColors.greenLight,
+                label: menungguPenilaian
+                    ? 'Menunggu Penilaian'
+                    : dibawahKkm
+                        ? 'Di bawah KKM'
+                        : h.divalidasiGuru
+                            ? 'Divalidasi Guru'
+                            : 'Tervalidasi Otomatis',
+                color: menungguPenilaian
+                    ? AppColors.orange
+                    : dibawahKkm
+                        ? AppColors.red
+                        : AppColors.green,
+                background: menungguPenilaian
+                    ? AppColors.orangeLight
+                    : dibawahKkm
+                        ? AppColors.redLight
+                        : AppColors.greenLight,
               ),
             ]),
             const SizedBox(height: 12),
-            if (dibawahKkm)
+            if (menungguPenilaian && h.bolehMenilaiEssay)
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _openingDetail ? null : () => _bukaDetail(context),
+                  icon: _openingDetail
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.rate_review_outlined, size: 17),
+                  label: Text(
+                    _openingDetail ? 'Memuat...' : 'Nilai Esai',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                ),
+              )
+            else if (menungguPenilaian)
+              const _StaticBadge(
+                label: 'Menunggu Penilaian Pembuat Kuis',
+                color: AppColors.orange,
+                bg: AppColors.orangeLight,
+              )
+            else if (dibawahKkm)
               SizedBox(
                 width: double.infinity,
                 child: h.remedialSelesai
@@ -1042,10 +1106,20 @@ class _ValidasiCardState extends State<_ValidasiCard> {
                           ),
               )
             else
-              const _StaticBadge(
-                label: 'Valid Otomatis',
+              _StaticBadge(
+                label: h.divalidasiGuru ? 'Divalidasi Guru' : 'Valid Otomatis',
                 color: AppColors.green,
                 bg: AppColors.greenLight,
+              ),
+            if (!menungguPenilaian || !h.bolehMenilaiEssay)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed:
+                      _openingDetail ? null : () => _bukaDetail(context),
+                  icon: const Icon(Icons.visibility_outlined, size: 17),
+                  label: const Text('Lihat Detail'),
+                ),
               ),
           ],
         ),
